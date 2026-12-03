@@ -16,7 +16,7 @@ interface PatientFileDao {
 
     /** Insert a new patient file record */
     @Insert
-    suspend fun insert(patientFile: PatientFile)
+    suspend fun insert(patientFile: PatientFile): Long
 
     /** Update an existing patient file record */
     @Update
@@ -29,6 +29,26 @@ interface PatientFileDao {
     /** Get only image files for a specific patient (mimeType starts with 'image/') */
     @Query("SELECT * FROM patient_files WHERE patientId = :patientId AND mimeType LIKE 'image/%' ORDER BY createdAt DESC")
     fun getImageFilesForPatient(patientId: Long): Flow<List<PatientFile>>
+
+    /** One-shot snapshot of every file (for sync and backup) */
+    @Query("SELECT * FROM patient_files")
+    suspend fun getAllOnce(): List<PatientFile>
+
+    /** One-shot snapshot of one patient's files */
+    @Query("SELECT * FROM patient_files WHERE patientId = :patientId")
+    suspend fun getFilesForPatientOnce(patientId: Long): List<PatientFile>
+
+    /** Number of files that are not yet in the user's cloud storage */
+    @Query("SELECT COUNT(*) FROM patient_files WHERE remoteId IS NULL")
+    fun getUnsyncedCount(): Flow<Int>
+
+    /** Record the cloud copy of a file */
+    @Query("UPDATE patient_files SET remoteId = :remoteId WHERE id = :fileId")
+    suspend fun setRemoteId(fileId: Long, remoteId: String?)
+
+    /** Forget all cloud copies (used when the user disconnects their storage) */
+    @Query("UPDATE patient_files SET remoteId = NULL")
+    suspend fun clearAllRemoteIds()
 
     /** Delete a patient file record */
     @Delete

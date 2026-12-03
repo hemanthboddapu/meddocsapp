@@ -69,8 +69,11 @@ class RecycleBinActivity : AppCompatActivity() {
                     .setTitle("Restore Item")
                     .setMessage("Restore this ${item.itemType}?")
                     .setPositiveButton("Restore") { _, _ ->
-                        patientViewModel.restoreFromRecycleBin(item)
-                        Toast.makeText(this, "Item restored", Toast.LENGTH_SHORT).show()
+                        patientViewModel.restoreFromRecycleBin(item) { restored ->
+                            val msg = if (restored) "Restored"
+                                else "Restore the patient first, then this file"
+                            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                        }
                     }
                     .setNegativeButton("Cancel", null)
                     .show()

@@ -26,6 +26,9 @@ class PatientViewModel(private val repository: PatientRepository) : ViewModel() 
     /** Total file count across all patients */
     val fileCount: LiveData<Int> = repository.fileCount.asLiveData()
 
+    /** Files not yet copied to the user's cloud storage */
+    val unsyncedFileCount: LiveData<Int> by lazy { repository.unsyncedFileCount.asLiveData() }
+
     /**
      * Insert a new patient
      * @param patient Patient to insert
@@ -123,7 +126,7 @@ class PatientViewModel(private val repository: PatientRepository) : ViewModel() 
     val recycleBinItems: LiveData<List<RecycleBinItem>>? = repository.recycleBinItems?.asLiveData()
 
     /** Recycle bin item count as LiveData */
-    val recycleBinCount: LiveData<Int>? = repository.recycleBinCount?.asLiveData()
+    val recycleBinCount: LiveData<Int>? = repository.recycleBinCount.asLiveData()
 
     /**
      * Move a patient to recycle bin
@@ -147,13 +150,18 @@ class PatientViewModel(private val repository: PatientRepository) : ViewModel() 
      * Restore a patient from recycle bin
      * @param recycleBinItem The recycle bin item to restore
      */
-    fun restoreFromRecycleBin(recycleBinItem: RecycleBinItem) = viewModelScope.launch {
+    fun restoreFromRecycleBin(
+        recycleBinItem: RecycleBinItem,
+        onResult: (restored: Boolean) -> Unit = {}
+    ) = viewModelScope.launch {
         AppLogger.d(TAG, "Restore from recycle bin: ${recycleBinItem.id}")
-        if (recycleBinItem.itemType == "patient") {
+        val restored = if (recycleBinItem.itemType == "patient") {
             repository.restorePatient(recycleBinItem)
+            true
         } else {
             repository.restoreFile(recycleBinItem)
         }
+        onResult(restored)
     }
 
     /**

@@ -24,8 +24,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * - v6: Added admissionDate, dischargeDate, createdAt to patients
  * - v7: Added recycle_bin table
  * - v8: Added tags column to patients for hashtag filtering
+ * - v9: Added remoteId to patient_files for cloud (bring-your-own-storage) sync
  */
-@Database(entities = [Patient::class, PatientFile::class, RecycleBinItem::class], version = 8, exportSchema = false)
+@Database(entities = [Patient::class, PatientFile::class, RecycleBinItem::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun patientDao(): PatientDao
@@ -50,7 +51,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8
+                    MIGRATION_7_8,
+                    MIGRATION_8_9
                 )
                 .build()
                 INSTANCE = instance
@@ -58,13 +60,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `patient_files` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `patientId` INTEGER NOT NULL, `uri` TEXT NOT NULL, `mimeType` TEXT NOT NULL, FOREIGN KEY(`patientId`) REFERENCES `patients`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
             }
         }
 
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE patients ADD COLUMN gender TEXT")
                 database.execSQL("ALTER TABLE patients ADD COLUMN dob TEXT")
@@ -72,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_3_4 = object : Migration(3, 4) {
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE patient_files ADD COLUMN fileName TEXT NOT NULL DEFAULT ''")
                 database.execSQL("ALTER TABLE patient_files ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
@@ -80,13 +82,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_4_5 = object : Migration(4, 5) {
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE patients ADD COLUMN patientIdNumber TEXT NOT NULL DEFAULT ''")
             }
         }
 
-        private val MIGRATION_5_6 = object : Migration(5, 6) {
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE patients ADD COLUMN admissionDate INTEGER")
                 database.execSQL("ALTER TABLE patients ADD COLUMN dischargeDate INTEGER")
@@ -94,7 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_6_7 = object : Migration(6, 7) {
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("""
                     CREATE TABLE IF NOT EXISTS `recycle_bin` (
@@ -111,10 +113,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_7_8 = object : Migration(7, 8) {
+        internal val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE patients ADD COLUMN tags TEXT")
             }
         }
+
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE patient_files ADD COLUMN remoteId TEXT")
+            }
+        }
+
+        /** All migrations, in order. Exposed for migration tests. */
+        internal val ALL_MIGRATIONS: Array<Migration>
+            get() = arrayOf(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+            )
     }
 }

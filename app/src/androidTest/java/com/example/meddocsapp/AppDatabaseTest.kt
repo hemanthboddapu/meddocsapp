@@ -67,10 +67,10 @@ class AppDatabaseTest {
         val patients = patientDao.getAllPatients().first()
 
         assertEquals(3, patients.size)
-        // Should be sorted by name ASC
+        // Active patients first, then by name
         assertEquals("Bob Wilson", patients[0].name)
-        assertEquals("Jane Smith", patients[1].name)
-        assertEquals("John Doe", patients[2].name)
+        assertEquals("John Doe", patients[1].name)
+        assertEquals("Jane Smith", patients[2].name)
     }
 
     @Test

@@ -1,37 +1,42 @@
 package com.example.meddocsapp
 
-import kotlinx.coroutines.flow.Flow
-import org.json.JSONObject
-import com.google.gson.Gson
 import android.content.Context
 import android.net.Uri
+import com.google.gson.Gson
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.io.File
 
 /**
  * Repository for patient data operations.
  *
- * This class serves as the single source of truth for patient data,
- * coordinating between the UI layer and the data access layer (DAOs).
- *
- * All database operations are performed on background threads via
- * Kotlin coroutines and Flow.
+ * Single source of truth for patient data, coordinating between the UI layer
+ * and the DAOs. Every mutation calls [onDataChanged] so the cloud sync
+ * (bring-your-own-storage) can schedule an upload.
  */
 open class PatientRepository(
     private val patientDao: PatientDao,
     private val patientFileDao: PatientFileDao,
     private val appContext: Context,
-    private val recycleBinDao: RecycleBinDao? = null
+    private val recycleBinDao: RecycleBinDao? = null,
+    private val onDataChanged: () -> Unit = {}
 ) {
     companion object {
         private const val TAG = "PatientRepository"
-        private const val DEFAULT_RETENTION_DAYS = 7
+        const val DEFAULT_RETENTION_DAYS = 7
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
     }
+
+    private val gson = Gson()
 
     /** Flow of all patients, sorted with active patients first */
     open val allPatients: Flow<List<Patient>> = patientDao.getAllPatients()
 
     /** Flow of total file count across all patients */
     open val fileCount: Flow<Int> = patientDao.getFileCount()
+
+    /** Flow of files not yet uploaded to the user's cloud storage */
+    open val unsyncedFileCount: Flow<Int> by lazy { patientFileDao.getUnsyncedCount() }
 
     /** Flow of active patients only */
     open val activePatients: Flow<List<Patient>> = patientDao.getActivePatients()
@@ -43,258 +48,208 @@ open class PatientRepository(
     open val recycleBinItems: Flow<List<RecycleBinItem>>? = recycleBinDao?.getAllItems()
 
     /** Flow of recycle bin item count */
-    open val recycleBinCount: Flow<Int>? = recycleBinDao?.getItemCount()
+    open val recycleBinCount: Flow<Int> = recycleBinDao?.getItemCount() ?: flowOf(0)
 
-    /**
-     * Insert a new patient record
-     * @param patient Patient to insert
-     */
-    open suspend fun insert(patient: Patient) {
-        AppLogger.d(TAG, "Inserting patient: ${patient.name}")
-        patientDao.insert(patient)
+    /** Insert a new patient record and return its new ID */
+    open suspend fun insert(patient: Patient): Long {
+        AppLogger.d(TAG, "Inserting patient")
+        val id = patientDao.insert(patient)
+        onDataChanged()
+        return id
     }
 
-    /**
-     * Update an existing patient record
-     * @param patient Patient with updated data
-     */
+    /** Update an existing patient record */
     open suspend fun update(patient: Patient) {
-        AppLogger.d(TAG, "Updating patient: ${patient.id} - ${patient.name}")
+        AppLogger.d(TAG, "Updating patient: ${patient.id}")
         patientDao.update(patient)
+        onDataChanged()
     }
 
-    /**
-     * Get all files for a specific patient
-     * @param patientId ID of the patient
-     * @return Flow of patient files
-     */
-    open fun getFilesForPatient(patientId: Long): Flow<List<PatientFile>> {
-        return patientFileDao.getFilesForPatient(patientId)
+    /** Get all files for a specific patient */
+    open fun getFilesForPatient(patientId: Long): Flow<List<PatientFile>> =
+        patientFileDao.getFilesForPatient(patientId)
+
+    /** Get only image files for a specific patient */
+    open fun getImageFilesForPatient(patientId: Long): Flow<List<PatientFile>> =
+        patientFileDao.getImageFilesForPatient(patientId)
+
+    /** Insert a new patient file */
+    open suspend fun insertFile(patientFile: PatientFile): Long {
+        AppLogger.d(TAG, "Inserting file for patient: ${patientFile.patientId}")
+        val id = patientFileDao.insert(patientFile)
+        onDataChanged()
+        return id
     }
 
-    /**
-     * Get only image files for a specific patient
-     * @param patientId ID of the patient
-     * @return Flow of image files
-     */
-    open fun getImageFilesForPatient(patientId: Long): Flow<List<PatientFile>> {
-        return patientFileDao.getImageFilesForPatient(patientId)
-    }
-
-    /**
-     * Insert a new patient file
-     * @param patientFile File to insert
-     */
-    open suspend fun insertFile(patientFile: PatientFile) {
-        AppLogger.d(TAG, "Inserting file: ${patientFile.fileName} for patient: ${patientFile.patientId}")
-        patientFileDao.insert(patientFile)
-    }
-
-    /**
-     * Update an existing patient file
-     * @param patientFile File with updated data
-     */
+    /** Update an existing patient file (e.g. rename) */
     open suspend fun updateFile(patientFile: PatientFile) {
-        AppLogger.d(TAG, "Updating file: ${patientFile.id} - ${patientFile.fileName}")
+        AppLogger.d(TAG, "Updating file: ${patientFile.id}")
         patientFileDao.update(patientFile)
+        onDataChanged()
     }
 
-    /**
-     * Search patients by name, bed number, or patient ID number
-     * @param query Search query string
-     * @return Flow of matching patients
-     */
-    open fun searchPatients(query: String): Flow<List<Patient>> {
-        AppLogger.d(TAG, "Searching patients with query: $query")
-        return patientDao.searchPatients(query)
-    }
+    /** Search patients by name, bed number, or patient ID number */
+    open fun searchPatients(query: String): Flow<List<Patient>> =
+        patientDao.searchPatients(query)
 
-    /**
-     * Delete a patient and all associated files (cascade)
-     * @param patient Patient to delete
-     */
+    /** Delete a patient and all associated file rows (cascade) */
     open suspend fun delete(patient: Patient) {
-        AppLogger.d(TAG, "Deleting patient: ${patient.id} - ${patient.name}")
+        AppLogger.d(TAG, "Deleting patient: ${patient.id}")
         patientDao.delete(patient)
+        onDataChanged()
     }
 
-    /**
-     * Mark a patient as discharged with optional discharge date
-     * @param patient Patient to discharge
-     * @param dischargeDate Optional discharge date in milliseconds
-     */
+    /** Mark a patient as discharged with optional discharge date */
     open suspend fun dischargePatient(patient: Patient, dischargeDate: Long? = null) {
         val updatedPatient = patient.copy(
             status = "Discharged",
             dischargeDate = dischargeDate ?: System.currentTimeMillis()
         )
-        AppLogger.d(TAG, "Discharging patient: ${patient.id} - ${patient.name}")
+        AppLogger.d(TAG, "Discharging patient: ${patient.id}")
         patientDao.update(updatedPatient)
+        onDataChanged()
     }
 
     // ==================== Recycle Bin Operations ====================
 
     /**
-     * Move a patient to recycle bin instead of permanent delete
-     * @param patient Patient to move to recycle bin
-     * @param retentionDays Number of days to keep in recycle bin (default 7)
+     * Move a patient (and their attached files) to the recycle bin.
+     * The files' rows are removed with the patient, but their content stays on disk
+     * and in cloud storage until the bin item expires or is emptied.
      */
     open suspend fun movePatientToRecycleBin(patient: Patient, retentionDays: Int = DEFAULT_RETENTION_DAYS) {
         if (recycleBinDao == null) {
-            // Fallback to permanent delete if recycle bin not available
             delete(patient)
             return
         }
-
-        val itemData = Gson().toJson(patient)
-        val expiresAt = System.currentTimeMillis() + (retentionDays * 24 * 60 * 60 * 1000L)
-
+        val files = patientFileDao.getFilesForPatientOnce(patient.id)
         val recycleBinItem = RecycleBinItem(
             itemType = "patient",
             originalId = patient.id,
-            itemData = itemData,
+            itemData = PatientBinPayload(patient, files).encode(gson),
             patientName = patient.name,
-            expiresAt = expiresAt
+            expiresAt = System.currentTimeMillis() + retentionDays * DAY_MS
         )
-
         recycleBinDao.insert(recycleBinItem)
         patientDao.delete(patient)
-        AppLogger.d(TAG, "Moved patient to recycle bin: ${patient.name}")
+        AppLogger.d(TAG, "Moved patient to recycle bin with ${files.size} files")
+        onDataChanged()
     }
 
-    /**
-     * Move a file to recycle bin instead of permanent delete
-     * @param patientFile File to move to recycle bin
-     * @param retentionDays Number of days to keep in recycle bin (default 7)
-     */
+    /** Move a file to the recycle bin instead of deleting it permanently */
     open suspend fun moveFileToRecycleBin(patientFile: PatientFile, retentionDays: Int = DEFAULT_RETENTION_DAYS) {
         if (recycleBinDao == null) {
-            // Fallback to permanent delete if recycle bin not available
             delete(patientFile)
             return
         }
-
-        val itemData = Gson().toJson(patientFile)
-        val expiresAt = System.currentTimeMillis() + (retentionDays * 24 * 60 * 60 * 1000L)
-
         val recycleBinItem = RecycleBinItem(
             itemType = "file",
             originalId = patientFile.id,
-            itemData = itemData,
+            itemData = gson.toJson(patientFile),
             fileName = patientFile.fileName,
-            expiresAt = expiresAt
+            expiresAt = System.currentTimeMillis() + retentionDays * DAY_MS
         )
-
         recycleBinDao.insert(recycleBinItem)
         patientFileDao.delete(patientFile)
-        AppLogger.d(TAG, "Moved file to recycle bin: ${patientFile.fileName}")
+        AppLogger.d(TAG, "Moved file to recycle bin")
+        onDataChanged()
     }
 
-    /**
-     * Restore a patient from recycle bin
-     * @param recycleBinItem The recycle bin item to restore
-     */
+    /** Restore a patient, and the files deleted with them, from the recycle bin */
     open suspend fun restorePatient(recycleBinItem: RecycleBinItem) {
         if (recycleBinItem.itemType != "patient" || recycleBinDao == null) return
 
-        val patient = Gson().fromJson(recycleBinItem.itemData, Patient::class.java)
-        // Insert with a new ID to avoid conflicts
-        val newPatient = patient.copy(id = 0)
-        patientDao.insert(newPatient)
+        val payload = PatientBinPayload.decode(recycleBinItem.itemData, gson)
+        val newPatientId = patientDao.insert(payload.patient.copy(id = 0))
+        payload.files.forEach { file ->
+            patientFileDao.insert(file.copy(id = 0, patientId = newPatientId))
+        }
         recycleBinDao.delete(recycleBinItem)
-        AppLogger.d(TAG, "Restored patient from recycle bin: ${patient.name}")
+        AppLogger.d(TAG, "Restored patient from recycle bin with ${payload.files.size} files")
+        onDataChanged()
     }
 
     /**
-     * Restore a file from recycle bin
-     * @param recycleBinItem The recycle bin item to restore
+     * Restore a file from the recycle bin.
+     * @return false if the file's patient no longer exists (restore the patient first).
      */
-    open suspend fun restoreFile(recycleBinItem: RecycleBinItem) {
-        if (recycleBinItem.itemType != "file" || recycleBinDao == null) return
+    open suspend fun restoreFile(recycleBinItem: RecycleBinItem): Boolean {
+        if (recycleBinItem.itemType != "file" || recycleBinDao == null) return false
 
-        val patientFile = Gson().fromJson(recycleBinItem.itemData, PatientFile::class.java)
-        // Insert with a new ID to avoid conflicts
-        val newFile = patientFile.copy(id = 0)
-        patientFileDao.insert(newFile)
+        val patientFile = gson.fromJson(recycleBinItem.itemData, PatientFile::class.java)
+        val patientExists = patientDao.getAllOnce().any { it.id == patientFile.patientId }
+        if (!patientExists) {
+            AppLogger.w(TAG, "Cannot restore file: its patient is not present")
+            return false
+        }
+        patientFileDao.insert(patientFile.copy(id = 0))
         recycleBinDao.delete(recycleBinItem)
-        AppLogger.d(TAG, "Restored file from recycle bin: ${patientFile.fileName}")
+        AppLogger.d(TAG, "Restored file from recycle bin")
+        onDataChanged()
+        return true
     }
 
-    /**
-     * Delete a physical file on disk if it exists.
-     */
+    /** Local files referenced by a bin item (one for a file, all attachments for a patient) */
+    private fun filesOf(item: RecycleBinItem): List<PatientFile> = try {
+        when (item.itemType) {
+            "file" -> listOf(gson.fromJson(item.itemData, PatientFile::class.java))
+            "patient" -> PatientBinPayload.decode(item.itemData, gson).files
+            else -> emptyList()
+        }
+    } catch (e: Exception) {
+        AppLogger.e(TAG, "Unreadable recycle bin item ${item.id}", e)
+        emptyList()
+    }
+
+    /** Delete a physical file on disk if it exists. */
     private fun deletePhysicalFile(fileUriString: String?) {
         if (fileUriString.isNullOrBlank()) return
         try {
-            val uri = Uri.parse(fileUriString)
-            val path = uri.path
+            val path = Uri.parse(fileUriString).path
             if (!path.isNullOrBlank()) {
                 val file = File(path)
-                if (file.exists()) {
-                    val deleted = file.delete()
-                    AppLogger.d(TAG, "Deleted physical file $path: $deleted")
-                }
+                if (file.exists()) file.delete()
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to delete physical file: $fileUriString", e)
+            AppLogger.e(TAG, "Failed to delete physical file", e)
         }
     }
 
-    /**
-     * Permanently delete an item from recycle bin
-     * @param recycleBinItem Item to permanently delete
-     */
+    /** Permanently delete an item from the recycle bin, including file content */
     open suspend fun permanentlyDelete(recycleBinItem: RecycleBinItem) {
-        // If this is a file, also remove the underlying physical file from internal storage
-        if (recycleBinItem.itemType == "file") {
-            try {
-                val patientFile = Gson().fromJson(recycleBinItem.itemData, PatientFile::class.java)
-                deletePhysicalFile(patientFile.uri)
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "Failed to parse PatientFile from recycle bin for physical delete", e)
-            }
-        }
-
+        filesOf(recycleBinItem).forEach { deletePhysicalFile(it.uri) }
         recycleBinDao?.delete(recycleBinItem)
         AppLogger.d(TAG, "Permanently deleted from recycle bin: ${recycleBinItem.id}")
+        onDataChanged()
     }
 
-    /**
-     * Clear all items from recycle bin
-     */
+    /** Clear all items from the recycle bin */
     open suspend fun clearRecycleBin() {
-        // Also clean up any underlying files for file-type entries
         recycleBinDao?.getAllOnce()?.forEach { item ->
-            if (item.itemType == "file") {
-                try {
-                    val patientFile = Gson().fromJson(item.itemData, PatientFile::class.java)
-                    deletePhysicalFile(patientFile.uri)
-                } catch (e: Exception) {
-                    AppLogger.e(TAG, "Failed to parse PatientFile from recycle bin on clear", e)
-                }
-            }
+            filesOf(item).forEach { deletePhysicalFile(it.uri) }
         }
-
         recycleBinDao?.deleteAll()
         AppLogger.d(TAG, "Cleared recycle bin")
+        onDataChanged()
     }
 
-    /**
-     * Delete a single file (permanent, bypassing recycle bin)
-     */
+    /** Delete a single file permanently, bypassing the recycle bin */
     open suspend fun delete(patientFile: PatientFile) {
-        // Remove DB record
         patientFileDao.delete(patientFile)
-        // Remove physical file
         deletePhysicalFile(patientFile.uri)
-        AppLogger.d(TAG, "Deleted file permanently: ${patientFile.fileName}")
+        AppLogger.d(TAG, "Deleted file permanently")
+        onDataChanged()
     }
 
-    /**
-     * Clean up expired items from recycle bin
-     */
+    /** Permanently remove recycle bin items whose retention period has passed */
     open suspend fun cleanupExpiredRecycleBinItems() {
-        recycleBinDao?.deleteExpiredItems(System.currentTimeMillis())
-        AppLogger.d(TAG, "Cleaned up expired recycle bin items")
+        val dao = recycleBinDao ?: return
+        val now = System.currentTimeMillis()
+        val expired = dao.getExpiredItems(now)
+        if (expired.isEmpty()) return
+        expired.forEach { item -> filesOf(item).forEach { deletePhysicalFile(it.uri) } }
+        dao.deleteExpiredItems(now)
+        AppLogger.d(TAG, "Cleaned up ${expired.size} expired recycle bin items")
+        onDataChanged()
     }
 }

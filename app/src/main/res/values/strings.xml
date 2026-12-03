@@ -1,3 +1,56 @@
 <resources>
-    <string name="app_name">meddocsapp</string>
+    <!-- Launcher label. The Play Store title is "MedDocs – Patient Records". -->
+    <string name="app_name">MedDocs</string>
+
+    <!-- Storage & backup -->
+    <string name="storage_title">Storage &amp; backup</string>
+    <string name="storage_intro">Your records live on this phone. Connect storage you own to keep a copy in your own account. MedDocs has no servers and never receives your data.</string>
+    <string name="storage_cloud_header">Your cloud storage</string>
+    <string name="provider_google_drive">Google Drive</string>
+    <string name="storage_drive_pitch">Saves to a MedDocs folder in your own Drive. MedDocs can only see the files it creates there.</string>
+    <string name="storage_connect_drive">Connect Google Drive</string>
+    <string name="storage_reauth_message">Google Drive needs you to sign in again before MedDocs can keep syncing.</string>
+    <string name="storage_reconnect">Sign in again</string>
+    <string name="storage_conflict_choose">Choose what to keep</string>
+    <string name="storage_wifi_only">Upload only on Wi‑Fi</string>
+    <string name="storage_sync_now">Sync now</string>
+    <string name="storage_restore_cloud">Restore</string>
+    <string name="storage_disconnect">Disconnect</string>
+    <string name="storage_file_header">Backup file</string>
+    <string name="storage_file_pitch">Save everything as one .zip file wherever you like: Files, a USB drive, or any other storage app.</string>
+    <string name="storage_export">Export</string>
+    <string name="storage_import">Restore file</string>
+    <string name="storage_device_note">Uninstalling MedDocs deletes the records on this phone. Keep cloud storage connected or export a backup file.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Your records, your storage</string>
+    <string name="onboarding_body">MedDocs keeps patient records on this phone. Choose where your backup copy lives. It stays in your own account, never on our servers.</string>
+    <string name="onboarding_drive_title">Google Drive</string>
+    <string name="onboarding_drive_body">Automatic backup and sync to your own Drive. Restore on a new phone in one tap.</string>
+    <string name="onboarding_device_title">This phone only</string>
+    <string name="onboarding_device_body">Nothing leaves your device. You can connect storage or export a backup file any time.</string>
+    <string name="onboarding_recommended">Recommended</string>
+    <string name="onboarding_footer">You can change this later in Storage &amp; backup.</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting_morning">Good morning</string>
+    <string name="dashboard_greeting_afternoon">Good afternoon</string>
+    <string name="dashboard_greeting_evening">Good evening</string>
+    <string name="dashboard_recent">Recently added</string>
+    <string name="dashboard_see_all">See all</string>
+    <string name="dashboard_no_patients">No patients yet. Add your first patient from the Patients tab.</string>
+    <string name="stat_total">Patients</string>
+    <string name="stat_active">Active</string>
+    <string name="stat_discharged">Discharged</string>
+    <string name="stat_files">Documents</string>
+
+    <!-- Patients -->
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_discharged">Discharged</string>
+    <string name="patients_empty_title">No patients yet</string>
+    <string name="patients_empty_body">Tap Add patient to create your first record.</string>
+    <string name="patients_no_match_title">No matching patients</string>
+    <string name="patients_no_match_body">Try a different name, bed or ID, or clear the filters.</string>
+    <string name="add_patient">Add patient</string>
 </resources>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedDocs Privacy Policy</title>
+<style>
+:root { color-scheme: light dark; --teal: #00696E; }
+body { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { color: var(--teal); margin-bottom: 4px; }
+h2 { margin-top: 2em; font-size: 1.25em; }
+a { color: var(--teal); }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.95em; }
+th, td { border: 1px solid #8884; padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #00696E14; }
+code { font-size: 0.92em; background: #8882; padding: 1px 4px; border-radius: 4px; }
+hr { border: 0; border-top: 1px solid #8884; margin: 2em 0; }
+@media (prefers-color-scheme: dark) { :root { --teal: #4FD8DE; } }
+</style>
+</head>
+<body>
+<h1>MedDocs Privacy Policy</h1>
+<p><strong>Last updated: 3 December 2026</strong></p>
+<p>MedDocs ("the app") is a patient-record app for healthcare professionals. This policy explains what happens to the information you put into it.</p>
+<p><strong>The short version:</strong> your records live on your phone. If you choose, the app keeps a copy in cloud storage that <em>you</em> own (currently Google Drive). The developer of MedDocs runs no servers and never receives, sees or stores your data.</p>
+<hr>
+<h2>1. Who controls the data</h2>
+<p>You do. MedDocs is a tool that runs on your device. The developer does not operate any backend service, does not have an account system, and has no technical way to access the records you create. For patient information you enter, you (or your organisation) are the data controller and are responsible for using the app in line with the rules that apply to you.</p>
+<h2>2. What the app stores on your phone</h2>
+<table><thead><tr><th>Data</th><th>Examples</th><th>Why</th></tr></thead><tbody><tr><td>Patient details</td><td>Name, bed number, hospital ID, age, sex, diagnosis, admission and discharge dates, tags</td><td>Keeping patient records</td></tr><tr><td>Documents</td><td>Photos, scans, PDFs, videos, voice notes and text notes you attach</td><td>Supporting the record</td></tr><tr><td>Recycle bin</td><td>Patients and documents you deleted, for a period you choose (7 days by default)</td><td>Undoing mistakes</td></tr><tr><td>Settings</td><td>Your storage choice, Wi-Fi-only preference, the email address of the connected Google account, a random install ID</td><td>Making the app work</td></tr><tr><td>Diagnostic logs</td><td>App events and errors, only if you turn on developer mode; deleted after 2 days</td><td>Troubleshooting</td></tr></tbody></table>
+<p>Everything is kept in the app's private storage, protected by Android's app sandbox and your device's encryption. Android's automatic cloud backup is turned off for MedDocs, so nothing is copied off the phone without your choice.</p>
+<h2>3. Optional: your own cloud storage (Google Drive)</h2>
+<p>You can connect your own Google Drive so your records survive a lost or replaced phone. This is optional; the app works fully without it.</p>
+<p>When you connect Google Drive:</p>
+<ul><li><strong>What is uploaded:</strong> your patient details (as one data file, <code>meddocs-data.json</code>) and every attached document, into a folder called <strong>MedDocs</strong> in <em>your</em> Drive.</li><li><strong>Where it goes:</strong> directly from your phone to Google over an encrypted (HTTPS) connection. It never passes through any server run by the developer.</li><li><strong>What access the app gets:</strong> only the <code>drive.file</code> permission. MedDocs can see and change only the files it created itself. It cannot see anything else in your Drive.</li><li><strong>Your Google account:</strong> the app stores the email address of the connected account on your phone, to show you which account is in use. It is not sent anywhere else.</li><li><strong>Who else can see it:</strong> your Drive is governed by your Google account and <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>. Files in the MedDocs folder are private to you unless you share them yourself.</li><li><strong>Disconnecting:</strong> "Disconnect" in <em>Storage &amp; backup</em> revokes the app's access. The copy in your Drive stays there, because it is yours. Delete the MedDocs folder in Drive if you no longer want it.</li><li><strong>Restoring:</strong> on a new phone, connecting the same Google account lets you restore your records from that folder.</li></ul>
+<p><strong>Google API Services:</strong> MedDocs' use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Data obtained through Google APIs is used only to store and restore your own records in your own Drive. It is not used for advertising, not sold, not transferred to anyone else, and not read by humans.</p>
+<h2>4. Backup files</h2>
+<p>From <em>Storage &amp; backup</em> you can export all records to a <code>.zip</code> file at a location you pick (for example your phone's storage, a USB drive or another cloud app), and restore from such a file. Backup files are <strong>not encrypted</strong>. Store them somewhere safe, and treat them like the patient records they contain.</p>
+<h2>5. Sharing</h2>
+<p>When you use "Share" on a document, Android sends it to the app you choose (email, messaging and so on). After that, the receiving app's terms apply. MedDocs never shares anything without you starting it.</p>
+<h2>6. What MedDocs does not do</h2>
+<ul><li>No analytics, tracking or usage statistics</li><li>No advertising and no advertising identifiers</li><li>No crash-reporting services</li><li>No location, contacts or other-app data</li><li>No selling or transferring of data to anyone</li></ul>
+<h2>7. Permissions</h2>
+<table><thead><tr><th>Permission</th><th>Used for</th><th>Required?</th></tr></thead><tbody><tr><td>Camera</td><td>Taking photos of documents and wounds inside the app</td><td>Optional</td></tr><tr><td>Microphone</td><td>Recording voice notes</td><td>Optional</td></tr><tr><td>Internet and network state</td><td>Talking to your own cloud storage, only if you connect it</td><td>Only for cloud storage</td></tr></tbody></table>
+<p>You can refuse any optional permission and keep using the rest of the app.</p>
+<h2>8. Keeping and deleting data</h2>
+<ul><li>Records stay until you delete them. Deleted items wait in the recycle bin for the period you choose, then are permanently removed (from the phone, and moved to Drive's trash at the next sync).</li><li>To remove everything from the phone: uninstall the app, or use Android Settings &gt; Apps &gt; MedDocs &gt; Storage &gt; Clear storage.</li><li>To remove everything from your cloud storage: delete the <strong>MedDocs</strong> folder in your Google Drive and empty Drive's trash.</li><li>You can revoke MedDocs' Drive access at any time from the app, or from your Google Account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li></ul>
+<h2>9. Security</h2>
+<p>On the phone, data is protected by Android's app sandbox and device encryption; use a screen lock. Data in transit to Google Drive uses TLS, and Google encrypts data at rest. Backup files you export are not encrypted (see section 4).</p>
+<h2>10. Children</h2>
+<p>MedDocs is for healthcare professionals. It is not directed to children and is not intended for anyone under 18.</p>
+<h2>11. Medical disclaimer</h2>
+<p>MedDocs is a record-keeping tool. It does not provide medical advice, diagnosis or treatment, and it does not check the information you enter.</p>
+<h2>12. Changes</h2>
+<p>If this policy changes, the new version will be published at the same address with a new date, and significant changes will be mentioned in the app's release notes.</p>
+<h2>13. Contact</h2>
+<p>Questions about this policy: hemu161095@gmail.com</p>
+</body>
+</html>

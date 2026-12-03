@@ -4,13 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/backgroundColor"
-    android:fitsSystemWindows="true">
+    android:background="@color/backgroundColor">
 
     <com.google.android.material.appbar.AppBarLayout
+        android:theme="@style/ThemeOverlay.Meddocsapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fitsSystemWindows="true">
+        android:background="@color/colorPrimary">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"

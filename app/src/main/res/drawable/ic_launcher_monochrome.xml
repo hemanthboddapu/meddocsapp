@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon version: sheet with the cross cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,30H62L73,41V75Q73,79 69,79H39Q35,79 35,75V34Q35,30 39,30Z M50.5,47V54H43.5V61H50.5V68H57.5V61H64.5V54H57.5V47Z" />
+</vector>

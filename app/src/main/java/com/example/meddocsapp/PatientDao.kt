@@ -16,7 +16,7 @@ interface PatientDao {
 
     /** Insert a new patient record */
     @Insert
-    suspend fun insert(patient: Patient)
+    suspend fun insert(patient: Patient): Long
 
     /** Update an existing patient record */
     @Update
@@ -43,6 +43,8 @@ interface PatientDao {
         WHERE name LIKE '%' || :query || '%' 
            OR bedNumber LIKE '%' || :query || '%'
            OR patientIdNumber LIKE '%' || :query || '%'
+           OR tags LIKE '%' || :query || '%'
+           OR problem LIKE '%' || :query || '%'
         ORDER BY CASE WHEN status = 'Active' THEN 0 ELSE 1 END, name ASC
     """)
     fun searchPatients(query: String): Flow<List<Patient>>
@@ -58,6 +60,10 @@ interface PatientDao {
     /** Get count of active patients */
     @Query("SELECT COUNT(*) FROM patients WHERE status = 'Active'")
     fun getActivePatientCount(): Flow<Int>
+
+    /** One-shot snapshot of every patient (for sync and backup) */
+    @Query("SELECT * FROM patients")
+    suspend fun getAllOnce(): List<Patient>
 
     /** Get count of discharged patients */
     @Query("SELECT COUNT(*) FROM patients WHERE status = 'Discharged'")

@@ -2,7 +2,7 @@
     <item
         android:id="@+id/navigation_dashboard"
         android:icon="@drawable/ic_dashboard"
-        android:title="Dashboard" />
+        android:title="Home" />
     <item
         android:id="@+id/navigation_patients"
         android:icon="@drawable/ic_patients"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: adb shell am broadcast -n com.meddocs.app.debug/com.example.meddocsapp.DemoDataReceiver -->
+        <receiver
+            android:name="com.example.meddocsapp.DemoDataReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

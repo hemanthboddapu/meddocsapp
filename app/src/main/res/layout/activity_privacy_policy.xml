@@ -4,13 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/backgroundColor"
-    android:fitsSystemWindows="true">
+    android:background="@color/backgroundColor">
 
     <com.google.android.material.appbar.AppBarLayout
+        android:theme="@style/ThemeOverlay.Meddocsapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fitsSystemWindows="true">
+        android:background="@color/colorPrimary">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
@@ -69,7 +69,7 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="center_horizontal"
                         android:layout_marginTop="4dp"
-                        android:text="All data stays on your device"
+                        android:text="Your records stay on your phone and in storage you own"
                         android:textColor="@color/textSecondary"
                         android:textSize="14sp" />
 

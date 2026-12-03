@@ -147,6 +147,7 @@ class PatientDetailActivity : AppCompatActivity() {
 
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.title = "Patient"
 
         patient = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(EXTRA_PATIENT, Patient::class.java)
@@ -159,17 +160,7 @@ class PatientDetailActivity : AppCompatActivity() {
             return
         }
 
-        patientNameTextView.text = patient!!.name
-        var details = ""
-        if (patient!!.patientIdNumber.isNotEmpty()) {
-            details += "ID: ${patient!!.patientIdNumber}\n"
-        }
-        details += "Bed: ${patient!!.bedNumber} • ${patient!!.status}"
-        patient!!.gender?.let { if (it.isNotEmpty()) details += "\nGender: $it" }
-        patient!!.dob?.let { if (it.isNotEmpty()) details += "\nDOB/Age: $it" }
-        patient!!.problem?.let { if (it.isNotEmpty()) details += "\nProblem: $it" }
-        patient!!.tags?.let { if (it.isNotEmpty()) details += "\nTags: $it" }
-        patientDetailsTextView.text = details
+        renderHeader(patient!!)
 
         fileAdapter = FileAdapter(
             onFileClicked = { patientFile ->
@@ -208,15 +199,40 @@ class PatientDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderHeader(p: Patient) {
+        patientNameTextView.text = PatientFormat.titleCase(p.name)
+        patientDetailsTextView.text = buildString {
+            append("Bed ${p.bedNumber}")
+            if (p.patientIdNumber.isNotBlank()) append(" · ${p.patientIdNumber}")
+        }
+        findViewById<TextView>(R.id.patient_status_badge).apply {
+            text = p.status
+            setBackgroundResource(if (p.status == "Active") R.drawable.status_badge_active else R.drawable.status_badge_discharged)
+        }
+        Glide.with(this).load(AvatarHelper.getAvatarResource(p.gender, p.dob)).circleCrop()
+            .into(findViewById(R.id.patient_avatar))
+
+        val rows = findViewById<android.widget.LinearLayout>(R.id.patient_info_rows)
+        rows.removeAllViews()
+        val date = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+        PatientFormat.infoRows(p, date).forEach { (label, value) ->
+            val row = layoutInflater.inflate(R.layout.item_info_row, rows, false)
+            row.findViewById<TextView>(R.id.info_label).text = label
+            row.findViewById<TextView>(R.id.info_value).text = value
+            rows.addView(row)
+        }
+        rows.visibility = if (rows.childCount == 0) View.GONE else View.VISIBLE
+    }
+
     private fun showAddContentDialog() {
         val options = arrayOf(
-            "📁 Browse Files",
-            "📷 Take Photo",
-            "🎤 Record Audio",
-            "📝 Add Text Note"
+            "Choose files",
+            "Take photo",
+            "Record voice note",
+            "Write text note"
         )
         AlertDialog.Builder(this)
-            .setTitle("Add Content")
+            .setTitle("Add document")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> browseFiles()
@@ -622,11 +638,17 @@ class PatientDetailActivity : AppCompatActivity() {
             ) {
                 fileNameTextView.text = file.fileName
                 val formattedDate = SimpleDateFormat.getDateInstance().format(Date(file.createdAt))
-                fileDetailsTextView.text = "${android.text.format.Formatter.formatShortFileSize(itemView.context, file.size)} - $formattedDate"
+                fileDetailsTextView.text = buildString {
+                    append(android.text.format.Formatter.formatShortFileSize(itemView.context, file.size))
+                    append(" · ").append(formattedDate)
+                    if (file.remoteId != null) append(" · Backed up")
+                }
 
                 // Set thumbnail based on file type
+                Glide.with(itemView.context).clear(fileThumbnail)
                 when {
                     file.mimeType.startsWith("image/") -> {
+                        fileThumbnail.scaleType = ImageView.ScaleType.CENTER_CROP
                         Glide.with(itemView.context)
                             .load(Uri.parse(file.uri))
                             .centerCrop()

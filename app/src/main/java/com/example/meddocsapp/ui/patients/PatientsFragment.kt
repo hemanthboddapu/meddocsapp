@@ -20,6 +20,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
+import androidx.core.view.MenuProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.switchMap
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -33,6 +40,7 @@ import com.example.meddocsapp.PatientDetailActivity
 import com.example.meddocsapp.PatientViewModel
 import com.example.meddocsapp.PatientViewModelFactory
 import com.example.meddocsapp.R
+import com.example.meddocsapp.PatientFormat
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -55,10 +63,19 @@ class PatientsFragment : Fragment() {
     private lateinit var patientRecyclerView: RecyclerView
     private lateinit var addPatientFab: ExtendedFloatingActionButton
     private lateinit var emptyStateLayout: LinearLayout
+    private lateinit var emptyTitle: TextView
+    private lateinit var emptyBody: TextView
+    private lateinit var filterChips: ChipGroup
+    private lateinit var tagChip: Chip
     private lateinit var patientAdapter: PatientAdapter
 
-    private var currentFilterStatus: String? = null // null = all, "Active", "Discharged"
+    private val filterViewModel: PatientsFilterViewModel by activityViewModels()
+    private val currentFilterStatus: String? get() = filterViewModel.status.value
     private var currentTagFilter: String? = null // null = all, or specific tag
+
+    /** Search text; the list observes one switchMap instead of re-subscribing per keystroke. */
+    private val query = MutableLiveData("")
+    private var latestPatients: List<Patient> = emptyList()
 
     private val addPatientLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -96,13 +113,17 @@ class PatientsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         val root = inflater.inflate(R.layout.fragment_patients, container, false)
-        setHasOptionsMenu(true)
+        requireActivity().addMenuProvider(menuProvider, viewLifecycleOwner, Lifecycle.State.RESUMED)
 
         AppLogger.d(TAG, "onCreateView")
 
         patientRecyclerView = root.findViewById(R.id.patient_recycler_view)
         addPatientFab = root.findViewById(R.id.add_patient_fab)
         emptyStateLayout = root.findViewById(R.id.empty_state_layout)
+        emptyTitle = root.findViewById(R.id.empty_title)
+        emptyBody = root.findViewById(R.id.empty_body)
+        filterChips = root.findViewById(R.id.filter_chips)
+        tagChip = root.findViewById(R.id.tag_chip)
 
         patientAdapter = PatientAdapter(
             onPatientClicked = { patient ->
@@ -136,15 +157,47 @@ class PatientsFragment : Fragment() {
             addPatientLauncher.launch(intent)
         }
 
-        patientViewModel.allPatients.observe(viewLifecycleOwner) { patients ->
-            patients?.let {
-                val filteredList = applyFilter(it)
-                patientAdapter.submitList(filteredList)
-                updateEmptyState(filteredList.isEmpty())
+        filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            val status = when (checkedIds.firstOrNull()) {
+                R.id.chip_active -> "Active"
+                R.id.chip_discharged -> "Discharged"
+                else -> null
             }
+            if (filterViewModel.status.value != status) filterViewModel.status.value = status
+        }
+        filterViewModel.status.observe(viewLifecycleOwner) { status ->
+            val chipId = when (status) {
+                "Active" -> R.id.chip_active
+                "Discharged" -> R.id.chip_discharged
+                else -> R.id.chip_all
+            }
+            if (filterChips.checkedChipId != chipId) filterChips.check(chipId)
+            refreshList()
+        }
+        tagChip.setOnCloseIconClickListener { setTagFilter(null) }
+        tagChip.isCloseIconVisible = true
+
+        query.switchMap { q ->
+            if (q.isBlank()) patientViewModel.allPatients else patientViewModel.searchPatients(q.trim())
+        }.observe(viewLifecycleOwner) { patients ->
+            latestPatients = patients.orEmpty()
+            refreshList()
         }
 
         return root
+    }
+
+    private fun refreshList() {
+        val filtered = applyFilter(latestPatients)
+        patientAdapter.submitList(filtered)
+        updateEmptyState(filtered.isEmpty())
+    }
+
+    private fun setTagFilter(tag: String?) {
+        currentTagFilter = tag
+        tagChip.visibility = if (tag == null) View.GONE else View.VISIBLE
+        tagChip.text = tag?.let { "#$it" }
+        refreshList()
     }
 
     private fun applyFilter(patients: List<Patient>): List<Patient> {
@@ -161,8 +214,7 @@ class PatientsFragment : Fragment() {
         currentTagFilter?.let { tag ->
             if (tag.isNotEmpty()) {
                 filteredList = filteredList.filter { patient ->
-                    patient.tags?.split(",")?.map { it.trim().lowercase() }
-                        ?.contains(tag.lowercase()) == true
+                    PatientFormat.parseTags(patient.tags).any { it.equals(tag, ignoreCase = true) }
                 }
             }
         }
@@ -244,73 +296,28 @@ class PatientsFragment : Fragment() {
 
     private fun showHelpDialog() {
         AlertDialog.Builder(requireContext())
-            .setTitle("How to Use MedDocs")
+            .setTitle("Using MedDocs")
             .setMessage("""
-                📋 PATIENT MANAGEMENT
-                • Tap '+' to add a new patient
-                • Tap a patient to view details & files
-                • Long-press for edit/delete/discharge options
-                
-                🔍 SEARCH & FILTER
-                • Use the search icon to find patients by name, bed number, or patient ID
-                • Use the filter icon to show only Active or Discharged patients
-                
-                ⚡ QUICK ACTIONS
-                • Swipe or long-press a patient to quickly discharge them
-                • Quick discharge icon appears on active patients
-                
-                📁 FILES & IMAGES
-                • Open patient details to add/view files
-                • Use Compare feature to view images side-by-side
-                • Export patient data as ZIP file
-                
-                📤 SHARING
-                • Share files from other apps directly to MedDocs
-                • Select a patient to attach the shared file
+                PATIENTS
+                • Tap Add patient to create a record
+                • Tap a patient to see their details and documents
+                • Long-press a patient to edit, discharge or delete
+
+                SEARCH & FILTER
+                • Search by name, bed, patient ID, tag or diagnosis
+                • Use the chips to show Active or Discharged patients
+                • Use the tag icon to filter by a tag
+
+                DOCUMENTS
+                • Add photos, files, voice notes and text notes
+                • Compare two images side by side
+                • Share documents from other apps into MedDocs
+
+                BACKUP
+                • Connect your own Google Drive in Storage & backup
+                • Or export a backup file any time
             """.trimIndent())
             .setPositiveButton("Got it!", null)
-            .show()
-    }
-
-    private fun showFilterDialog() {
-        val options = arrayOf("All Patients", "Active Only", "Discharged Only", "Filter by Tag...")
-        val currentSelection = when (currentFilterStatus) {
-            "Active" -> 1
-            "Discharged" -> 2
-            else -> 0
-        }
-
-        AlertDialog.Builder(requireContext())
-            .setTitle("Filter Patients")
-            .setSingleChoiceItems(options, currentSelection) { dialog, which ->
-                when (which) {
-                    1 -> {
-                        currentFilterStatus = "Active"
-                        currentTagFilter = null
-                    }
-                    2 -> {
-                        currentFilterStatus = "Discharged"
-                        currentTagFilter = null
-                    }
-                    3 -> {
-                        dialog.dismiss()
-                        showTagFilterDialog()
-                        return@setSingleChoiceItems
-                    }
-                    else -> {
-                        currentFilterStatus = null
-                        currentTagFilter = null
-                    }
-                }
-                // Re-apply filter
-                patientViewModel.allPatients.value?.let { patients ->
-                    val filteredList = applyFilter(patients)
-                    patientAdapter.submitList(filteredList)
-                    updateEmptyState(filteredList.isEmpty())
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -318,12 +325,7 @@ class PatientsFragment : Fragment() {
         // Collect all unique tags from patients
         val allTags = mutableSetOf<String>()
         patientViewModel.allPatients.value?.forEach { patient ->
-            patient.tags?.split(",")?.forEach { tag ->
-                val trimmed = tag.trim()
-                if (trimmed.isNotEmpty()) {
-                    allTags.add(trimmed)
-                }
-            }
+            allTags.addAll(PatientFormat.parseTags(patient.tags))
         }
 
         if (allTags.isEmpty()) {
@@ -339,26 +341,18 @@ class PatientsFragment : Fragment() {
         val options = arrayOf("Clear Tag Filter") + tagArray
 
         AlertDialog.Builder(requireContext())
-            .setTitle("Filter by Tag")
+            .setTitle("Filter by tag")
             .setItems(options) { _, which ->
-                if (which == 0) {
-                    currentTagFilter = null
-                } else {
-                    currentTagFilter = tagArray[which - 1]
-                    currentFilterStatus = null // Clear status filter when filtering by tag
-                }
-                // Re-apply filter
-                patientViewModel.allPatients.value?.let { patients ->
-                    val filteredList = applyFilter(patients)
-                    patientAdapter.submitList(filteredList)
-                    updateEmptyState(filteredList.isEmpty())
-                }
+                setTagFilter(if (which == 0) null else tagArray[which - 1])
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun updateEmptyState(isEmpty: Boolean) {
+        val filtering = query.value.orEmpty().isNotBlank() || currentFilterStatus != null || currentTagFilter != null
+        emptyTitle.setText(if (filtering) R.string.patients_no_match_title else R.string.patients_empty_title)
+        emptyBody.setText(if (filtering) R.string.patients_no_match_body else R.string.patients_empty_body)
         if (isEmpty) {
             patientRecyclerView.visibility = View.GONE
             emptyStateLayout.visibility = View.VISIBLE
@@ -368,51 +362,33 @@ class PatientsFragment : Fragment() {
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.main_menu, menu)
-
-        val searchItem = menu.findItem(R.id.action_search)
-        val searchView = searchItem.actionView as SearchView
-
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
+    private val menuProvider = object : MenuProvider {
+        override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+            menuInflater.inflate(R.menu.main_menu, menu)
+            val searchItem = menu.findItem(R.id.action_search)
+            val searchView = searchItem.actionView as SearchView
+            searchView.queryHint = "Name, bed, ID, tag or diagnosis"
+            if (!query.value.isNullOrEmpty()) {
+                searchItem.expandActionView()
+                searchView.setQuery(query.value, false)
             }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                newText?.let {
-                    if (it.isEmpty()) {
-                        patientViewModel.allPatients.observe(viewLifecycleOwner) { patients ->
-                            patients?.let { list ->
-                                val filtered = applyFilter(list)
-                                patientAdapter.submitList(filtered)
-                            }
-                        }
-                    } else {
-                        patientViewModel.searchPatients(it).observe(viewLifecycleOwner) { patients ->
-                            patients?.let { list ->
-                                val filtered = applyFilter(list)
-                                patientAdapter.submitList(filtered)
-                            }
-                        }
-                    }
+            searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(text: String?): Boolean {
+                    searchView.clearFocus()
+                    return true
                 }
-                return true
-            }
-        })
-    }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.action_help -> {
-                showHelpDialog()
-                true
-            }
-            R.id.action_filter -> {
-                showFilterDialog()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
+                override fun onQueryTextChange(newText: String?): Boolean {
+                    if (query.value != newText.orEmpty()) query.value = newText.orEmpty()
+                    return true
+                }
+            })
+        }
+
+        override fun onMenuItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+            R.id.action_help -> { showHelpDialog(); true }
+            R.id.action_filter -> { showTagFilterDialog(); true }
+            else -> false
         }
     }
 
@@ -430,6 +406,7 @@ class PatientsFragment : Fragment() {
             private val detailsTextView: TextView = itemView.findViewById(R.id.patient_details_text_view)
             private val avatarImage: ImageView = itemView.findViewById(R.id.avatar_image)
             private val statusBadge: TextView = itemView.findViewById(R.id.status_badge)
+            private val tagsTextView: TextView = itemView.findViewById(R.id.patient_tags_text_view)
 
             fun bind(
                 patient: Patient,
@@ -438,20 +415,13 @@ class PatientsFragment : Fragment() {
                 onQuickDischargeClicked: (Patient) -> Unit
             ) {
                 // Display name in title case
-                nameTextView.text = toTitleCase(patient.name)
+                nameTextView.text = PatientFormat.titleCase(patient.name)
 
-                // Build details string with admission date and tags if available
-                val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-                var details = "Bed: ${patient.bedNumber}"
-                patient.admissionDate?.let {
-                    details += " • Admitted: ${dateFormat.format(Date(it))}"
-                }
-                patient.tags?.let { tags ->
-                    if (tags.isNotEmpty()) {
-                        details += "\n🏷️ $tags"
-                    }
-                }
-                detailsTextView.text = details
+                detailsTextView.text = PatientFormat.listDetails(patient)
+
+                val tagLine = PatientFormat.tagLine(patient.tags)
+                tagsTextView.visibility = if (tagLine.isEmpty()) View.GONE else View.VISIBLE
+                tagsTextView.text = tagLine
 
                 // Set avatar based on gender and age
                 val avatarRes = AvatarHelper.getAvatarResource(patient.gender, patient.dob)
@@ -475,13 +445,6 @@ class PatientsFragment : Fragment() {
                 }
             }
 
-            private fun toTitleCase(input: String): String {
-                return input.split(" ").joinToString(" ") { word ->
-                    word.lowercase().replaceFirstChar {
-                        if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
-                    }
-                }
-            }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PatientViewHolder {

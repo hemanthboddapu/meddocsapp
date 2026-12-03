@@ -19,6 +19,7 @@ import kotlinx.parcelize.Parcelize
  * @property fileName Display name of the file
  * @property size File size in bytes
  * @property createdAt Timestamp when the file was added (milliseconds)
+ * @property remoteId ID of the copy in the user's cloud storage, or null if not uploaded yet
  */
 @Parcelize
 @Entity(
@@ -40,5 +41,6 @@ data class PatientFile(
     val mimeType: String,
     val fileName: String,
     val size: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    val remoteId: String? = null
 ) : Parcelable
